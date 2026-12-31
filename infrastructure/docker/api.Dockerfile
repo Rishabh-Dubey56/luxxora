@@ -3,7 +3,7 @@
 #
 #   docker build -f infrastructure/docker/api.Dockerfile -t luxora-api .
 
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /repo
 ENV CI=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable
@@ -18,7 +18,7 @@ RUN pnpm install --offline --frozen-lockfile --filter "@luxora/api..." \
  && pnpm --filter "@luxora/api..." build \
  && pnpm --config.inject-workspace-packages=true --filter @luxora/api --prod --offline deploy /out
 
-FROM node:22-alpine
+FROM node:26-alpine
 ENV NODE_ENV=production PORT=4000
 WORKDIR /app
 COPY --from=build /out ./

@@ -5,7 +5,7 @@
 #
 # Next.js writes these three addresses into the build, so changing one means building again.
 
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /repo
 ENV CI=1 COREPACK_ENABLE_DOWNLOAD_PROMPT=0 NEXT_TELEMETRY_DISABLED=1
 RUN corepack enable
@@ -22,7 +22,7 @@ ARG WEB_URL=http://localhost:3000
 ARG MEDIA_ORIGIN=
 RUN NEXT_STANDALONE=1 API_ORIGIN=$API_ORIGIN WEB_URL=$WEB_URL MEDIA_ORIGIN=$MEDIA_ORIGIN pnpm --filter @luxora/web build
 
-FROM node:22-alpine
+FROM node:26-alpine
 ARG API_ORIGIN=http://api:4000
 ARG WEB_URL=http://localhost:3000
 ARG MEDIA_ORIGIN=
