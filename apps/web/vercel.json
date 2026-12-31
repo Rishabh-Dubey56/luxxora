@@ -1,6 +1,8 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": "nextjs",
+  "installCommand": "cd ../.. && pnpm install --frozen-lockfile --filter \"@luxora/web...\"",
   "buildCommand": "cd ../.. && pnpm --filter \"@luxora/web...\" build",
+  "outputDirectory": ".next",
   "regions": ["sin1"]
 }
