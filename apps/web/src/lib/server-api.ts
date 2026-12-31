@@ -12,17 +12,26 @@ import { apiOrigin } from './api-origin';
  */
 export async function serverApi<T>(path: string, opts: { asUser?: boolean } = {}): Promise<T> {
   const incoming = await headers();
-  const response = await fetch(`${apiOrigin()}/api/v1${path}`, {
-    cache: 'no-store',
-    signal: AbortSignal.timeout(10_000),
-    headers: {
-      'x-forwarded-for': incoming.get('x-forwarded-for') ?? '127.0.0.1',
-      'user-agent': incoming.get('user-agent') ?? 'luxora-web',
-      ...(opts.asUser && { cookie: (await cookies()).toString() }),
-    },
-  });
+  let response: Response;
+  try {
+    response = await fetch(`${apiOrigin()}/api/v1${path}`, {
+      cache: 'no-store',
+      signal: AbortSignal.timeout(10_000),
+      headers: {
+        'x-forwarded-for': incoming.get('x-forwarded-for') ?? '127.0.0.1',
+        'user-agent': incoming.get('user-agent') ?? 'luxora-web',
+        ...(opts.asUser && { cookie: (await cookies()).toString() }),
+      },
+    });
+  } catch (err) {
+    // Log the path and cause (never cookies or STOREFRONT_SECRET) so Vercel runtime logs show why the API call failed.
+    const reason = err instanceof Error ? err.message : String(err);
+    console.error(`[serverApi] request failed for ${path}: ${reason}`);
+    throw err;
+  }
   if (response.ok) return (await response.json()) as T;
   const body = (await response.json().catch(() => null)) as ApiError | null;
+  if (response.status >= 500) console.error(`[serverApi] ${path} returned HTTP ${response.status}`);
   throw new ApiFailure({ ...body, statusCode: response.status });
 }
 
