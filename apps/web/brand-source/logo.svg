@@ -1,0 +1,99 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 390" width="1080" height="390" role="img" aria-label="LUXORA">
+  <defs>
+    <!-- Luminous luxury gradient matching LUXORA design tokens + subtle orchid highlight -->
+    <linearGradient id="wordmarkGrad" x1="0%" y1="0%" x2="100%" y2="85%">
+      <stop offset="0%" stop-color="#F8FAFC"/>
+      <stop offset="26%" stop-color="#E9D5FF"/>
+      <stop offset="56%" stop-color="#C084FC"/>
+      <stop offset="82%" stop-color="#A855F7"/>
+      <stop offset="100%" stop-color="#E879F9"/>
+    </linearGradient>
+
+    <!-- Single line of light motif (top rim) -->
+    <linearGradient id="beamTop" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0"/>
+      <stop offset="16%" stop-color="#A855F7" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#F8FAFC" stop-opacity="0.98"/>
+      <stop offset="84%" stop-color="#C084FC" stop-opacity="0.72"/>
+      <stop offset="100%" stop-color="#8B5CF6" stop-opacity="0"/>
+    </linearGradient>
+
+    <!-- Bottom signature light bar (violet → rose accent, echoing the original sign) -->
+    <linearGradient id="beamBottom" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#A855F7" stop-opacity="0"/>
+      <stop offset="15%" stop-color="#8B5CF6" stop-opacity="0.88"/>
+      <stop offset="50%" stop-color="#E879F9" stop-opacity="1"/>
+      <stop offset="85%" stop-color="#F472B6" stop-opacity="0.88"/>
+      <stop offset="100%" stop-color="#F472B6" stop-opacity="0"/>
+    </linearGradient>
+
+    <filter id="textGlow" x="-8%" y="-22%" width="116%" height="144%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="5.5" result="blur"/>
+      <feColorMatrix in="blur" type="matrix"
+        values="0.85 0 0 0 0.14
+                0 0.35 0 0 0
+                0 0 1 0 0.34
+                0 0 0 0.50 0" result="violetGlow"/>
+      <feMerge>
+        <feMergeNode in="violetGlow"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="beamGlow" x="-6%" y="-400%" width="112%" height="900%">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="4" result="b1"/>
+      <feMerge>
+        <feMergeNode in="b1"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <!-- Mask keeps all letter counters truly transparent -->
+    <mask id="letterMask">
+      <rect width="1080" height="390" fill="#000"/>
+      <g fill="#fff">
+        <!-- L (x=88..208) -->
+        <path d="M88 104 H140 V112 H126 V268 H180 Q196 268 201 238 H208 L204 282 H88 V274 H102 V112 H88 Z"/>
+
+        <!-- U (x=236..368) -->
+        <path d="M236 104 H280 V112 H267 V224 Q267 270 304 270 Q340 270 340 224 V112 H327 V104 H368 V112 H355 V222 Q355 287 301 287 Q245 287 245 223 V112 H236 Z"/>
+
+        <!-- X (x=394..534) — single crisp luxury serif X -->
+        <path d="M392 104 H442 V112 H428 L465 181 L500 112 H486 V104 H528 V112 H513 L471 190 L518 274 H532 V282 H482 V274 H495 L458 204 L417 274 H432 V282 H390 V274 H404 L452 194 L405 112 H392 Z"/>
+
+        <!-- O (x=554..692, counter punched out below) -->
+        <ellipse cx="623" cy="193" rx="69" ry="93"/>
+
+        <!-- R (x=714..852, counter punched out below) -->
+        <path d="M714 104 H780 Q836 104 836 150 Q836 186 796 198 C812 222 827 254 842 274 H854 V282 H815 C799 258 784 226 768 202 H751 V274 H765 V282 H714 V274 H728 V112 H714 Z"/>
+
+        <!-- A (x=870..998, clean gap after R, counter punched out below) -->
+        <path d="M929 100 H938 L985 274 H998 V282 H948 V274 H961 L949 229 H904 L891 274 H905 V282 H868 V274 H880 Z"/>
+      </g>
+      <!-- Transparent counters -->
+      <g fill="#000">
+        <!-- O inner counter -->
+        <ellipse cx="623" cy="193" rx="43" ry="76"/>
+        <!-- R bowl inner counter -->
+        <path d="M751 116 H778 Q811 116 811 153 Q811 189 776 189 H751 Z"/>
+        <!-- A inner triangle -->
+        <polygon points="928,142 908,216 945,216"/>
+      </g>
+    </mask>
+  </defs>
+
+  <!-- Top light line motif -->
+  <g filter="url(#beamGlow)">
+    <rect x="86" y="64" width="908" height="2.8" rx="1.4" fill="url(#beamTop)"/>
+  </g>
+
+  <!-- Wordmark LUXORA (single X) -->
+  <g filter="url(#textGlow)">
+    <rect width="1080" height="390" fill="url(#wordmarkGrad)" mask="url(#letterMask)"/>
+  </g>
+
+  <!-- Bottom signature light line -->
+  <g filter="url(#beamGlow)">
+    <rect x="86" y="316" width="908" height="3.2" rx="1.6" fill="url(#beamBottom)"/>
+  </g>
+</svg>

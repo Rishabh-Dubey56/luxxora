@@ -1,0 +1,41 @@
+{
+  "name": "luxora",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "LUXORA: premium 3D e-commerce platform",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "pnpm build:packages && pnpm --parallel --filter @luxora/api --filter @luxora/web dev",
+    "build": "pnpm --filter \"@luxora/api...\" --filter \"@luxora/web...\" build",
+    "build:packages": "pnpm --filter @luxora/shared-types build && pnpm --filter @luxora/validation build && pnpm --filter @luxora/database build",
+    "start": "pnpm --parallel --filter @luxora/api --filter @luxora/web start",
+    "typecheck": "pnpm -r typecheck && tsc -p infrastructure/scripts",
+    "lint": "eslint .",
+    "test": "pnpm -r --workspace-concurrency=1 --filter \"!@luxora/e2e\" test",
+    "test:e2e": "pnpm --filter @luxora/e2e test",
+    "smoke": "node infrastructure/scripts/smoke.ts",
+    "env:init": "node infrastructure/scripts/init-env.ts",
+    "db:generate": "pnpm --filter @luxora/database generate",
+    "db:migrate": "pnpm --filter @luxora/database migrate:dev",
+    "db:deploy": "pnpm --filter @luxora/database migrate:deploy",
+    "db:seed": "pnpm --filter @luxora/database seed",
+    "db:reset": "pnpm --filter @luxora/database reset",
+    "admin:create": "pnpm --filter @luxora/api admin:create",
+    "brand:build": "pnpm --filter @luxora/web brand:build",
+    "sandbox": "pnpm --filter @luxora/razorpay-sandbox start"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@next/eslint-plugin-next": "16.5.3",
+    "@types/node": "catalog:",
+    "eslint": "^10.17.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.1",
+    "typescript": "catalog:",
+    "typescript-eslint": "^8.79.0"
+  }
+}

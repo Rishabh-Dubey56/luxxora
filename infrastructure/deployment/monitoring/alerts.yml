@@ -1,0 +1,41 @@
+# What should wake someone up, and what should be looked at the same day. docs/deployment.md says what to do.
+groups:
+  - name: luxora
+    rules:
+      - alert: ApiDown
+        expr: up{job="luxora-api"} == 0
+        for: 2m
+        labels: { severity: page }
+        annotations: { summary: The API has not answered for two minutes. }
+
+      - alert: ApiErrors
+        expr: sum(rate(http_request_duration_seconds_count{status=~"5.."}[5m])) / sum(rate(http_request_duration_seconds_count[5m])) > 0.02
+        for: 5m
+        labels: { severity: page }
+        annotations: { summary: More than 2% of API requests fail. }
+
+      - alert: ApiSlow
+        expr: histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) > 1
+        for: 10m
+        labels: { severity: ticket }
+        annotations: { summary: One API request in twenty takes longer than a second. }
+
+      - alert: WebhooksRejected
+        expr: increase(luxora_events_total{event="webhook_rejected"}[15m]) > 3
+        labels: { severity: page }
+        annotations: { summary: Razorpay webhooks fail the signature check. The webhook secret probably differs. }
+
+      - alert: PaymentSignaturesRejected
+        expr: increase(luxora_events_total{event="payment_signature_rejected"}[15m]) > 3
+        labels: { severity: ticket }
+        annotations: { summary: Browsers sent payment results with a wrong signature. }
+
+      - alert: RefundsFailing
+        expr: increase(luxora_events_total{event="refund_failed"}[1h]) > 0
+        labels: { severity: ticket }
+        annotations: { summary: A refund failed and needs a person. See Orders in the admin dashboard. }
+
+      - alert: EmailsFailing
+        expr: increase(luxora_events_total{event="email_failed"}[15m]) > 5
+        labels: { severity: ticket }
+        annotations: { summary: Emails are not going out. }

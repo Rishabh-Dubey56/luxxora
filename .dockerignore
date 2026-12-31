@@ -1,0 +1,20 @@
+# Only sources go into an image. Secrets, builds and test output stay out.
+**/node_modules
+**/dist
+**/.next
+**/*.tsbuildinfo
+**/.env
+**/.env.*
+**/storage
+**/coverage
+.git
+.github
+docs
+infrastructure/deployment
+prisma/src/generated
+tests
+tools/studio
+apps/web/brand-source
+apps/web/test
+apps/api/test
+*.log

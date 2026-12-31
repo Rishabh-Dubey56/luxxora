@@ -1,0 +1,26 @@
+packages:
+  - apps/*
+  - packages/*
+  - prisma
+  - tests/*
+  - tools/*
+
+catalog:
+  '@types/node': ^22.19.0
+  typescript: ~6.0.3
+  vitest: ^5.1.2
+  zod: ^4.6.7
+
+onlyBuiltDependencies:
+  - '@prisma/engines'
+  - '@swc/core'
+  - argon2
+  - esbuild
+  - prisma
+  - sharp
+
+# Fixed versions for packages that the Prisma command line pins to releases with known vulnerabilities.
+# Remove a line once Prisma asks for the fixed version itself (`pnpm why effect mysql2`).
+overrides:
+  effect: ^3.22.1
+  mysql2: ^3.25.0

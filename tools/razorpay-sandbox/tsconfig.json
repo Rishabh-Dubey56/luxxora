@@ -1,0 +1,5 @@
+{
+  "extends": "@luxora/config/tsconfig.node.json",
+  "compilerOptions": { "rootDir": "src", "noEmit": true, "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "declaration": false, "declarationMap": false },
+  "include": ["src"]
+}

@@ -1,0 +1,114 @@
+# The shop on a server of your own, behind HTTPS. Caddy fetches and renews the certificate by itself.
+# Point the domain at the server and open ports 80 and 443 first.
+#
+#   cd infrastructure/deployment
+#   cp production.env.example production.env      then fill it in
+#   export COMPOSE_FILE=compose.production.yml COMPOSE_ENV_FILES=production.env
+#   docker compose up -d --build --wait
+#   docker compose run --rm api admin you@example.com "Your Name"
+#
+# PostgreSQL and Redis are normally managed services. To run them on this server too, also
+# `export COMPOSE_PROFILES=databases` and set up backups. docs/deployment.md has the details, updates included.
+
+name: luxora-production
+
+x-api: &api
+  image: luxora-api
+  build:
+    context: ../..
+    dockerfile: infrastructure/docker/api.Dockerfile
+  env_file: production.env
+  environment:
+    NODE_ENV: production
+    WEB_URL: https://${SHOP_DOMAIN:?Set SHOP_DOMAIN in production.env}
+    # Caddy tells who the visitor is. A CDN in front of it would make this 2.
+    TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
+  # The process needs no special rights and writes only to memory.
+  read_only: true
+  tmpfs: ['/tmp']
+  cap_drop: ['ALL']
+  security_opt: ['no-new-privileges:true']
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      SHOP_DOMAIN: ${SHOP_DOMAIN}
+    ports: ['80:80', '443:443', '443:443/udp']
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+    depends_on:
+      web: { condition: service_healthy }
+
+  web:
+    image: luxora-web
+    build:
+      context: ../..
+      dockerfile: infrastructure/docker/web.Dockerfile
+      args:
+        API_ORIGIN: http://api:4000
+        WEB_URL: https://${SHOP_DOMAIN}
+        MEDIA_ORIGIN: ${MEDIA_ORIGIN:-}
+    restart: unless-stopped
+    cap_drop: ['ALL']
+    security_opt: ['no-new-privileges:true']
+    depends_on:
+      api: { condition: service_healthy }
+
+  api:
+    <<: *api
+    restart: unless-stopped
+    # Longer than the slowest request, so a restart never cuts one off.
+    stop_grace_period: 30s
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy, required: false }
+
+  migrate:
+    <<: *api
+    command: ['migrate']
+    depends_on:
+      postgres: { condition: service_healthy, required: false }
+
+  postgres:
+    profiles: ['databases']
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: luxora
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+    volumes: ['postgres:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'luxora', '-h', '127.0.0.1']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    profiles: ['databases']
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--save', '', '--appendonly', 'no', '--maxmemory', '256mb', '--maxmemory-policy', 'volatile-lru']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Run it every night from cron: see docs/deployment.md.
+  backup:
+    profiles: ['tools']
+    image: postgres:16-alpine
+    env_file: production.env
+    entrypoint: ['sh', '/scripts/backup.sh']
+    environment:
+      BACKUP_DIR: /backups
+    volumes:
+      - ../scripts:/scripts:ro
+      - ${BACKUP_PATH:-./backups}:/backups
+
+volumes:
+  certificates:
+  postgres:

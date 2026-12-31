@@ -1,0 +1,9 @@
+# The only thing the internet can reach. Plain http is sent to https automatically.
+{$SHOP_DOMAIN} {
+	encode zstd gzip
+	reverse_proxy web:3000
+	log {
+		output stdout
+		format json
+	}
+}

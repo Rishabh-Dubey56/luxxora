@@ -1,0 +1,115 @@
+# Runs on every pull request and on main. Render deploys main only after these jobs pass. Vercel does the same once
+# they are added under Deployment Checks: see docs/deployment.md.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Throwaway databases on the runner. Tests bring their own keys, so no secret is needed here.
+  DATABASE_URL: postgresql://luxora:luxora@localhost:5432/luxora
+  TEST_DATABASE_URL: postgresql://luxora:luxora@localhost:5432/luxora_test
+  E2E_DATABASE_URL: postgresql://luxora:luxora@localhost:5432/luxora_e2e
+  NEXT_TELEMETRY_DISABLED: 1
+
+jobs:
+  check:
+    name: Lint, types and quick tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:packages
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: shellcheck infrastructure/scripts/*.sh infrastructure/docker/*.sh
+      - run: pnpm --filter @luxora/validation --filter @luxora/web test
+      - run: pnpm --filter @luxora/api test:unit
+      - name: The API documents match the code
+        run: |
+          pnpm --filter @luxora/api build
+          pnpm --filter @luxora/api openapi
+          git diff --exit-code docs
+      - name: The migrations match the schema
+        run: pnpm --filter @luxora/database exec prisma validate
+
+  api:
+    name: API against PostgreSQL and Redis
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services: &databases
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_USER: luxora, POSTGRES_PASSWORD: luxora }
+        ports: ['5432:5432']
+        options: --health-cmd "pg_isready -U luxora" --health-interval 3s --health-retries 20
+      redis:
+        image: redis:7-alpine
+        ports: ['6379:6379']
+        options: --health-cmd "redis-cli ping" --health-interval 3s --health-retries 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build:packages
+      - run: pnpm --filter @luxora/api test:integration
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services: *databases
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm --filter @luxora/e2e exec playwright install --with-deps chromium
+      - run: pnpm test:e2e
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-test-report
+          path: tests/e2e/.report
+          retention-days: 7
+
+  images:
+    name: Docker images
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version-file: .nvmrc }
+      - run: node infrastructure/scripts/init-env.ts
+      - run: docker compose build
+      - run: docker compose up --detach --wait
+      - run: node infrastructure/scripts/smoke.ts http://localhost:3000
+      - if: failure()
+        run: docker compose logs --tail 100
+
+  audit:
+    name: Known vulnerabilities in dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - run: pnpm audit --prod --audit-level high

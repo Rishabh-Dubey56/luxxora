@@ -1,0 +1,7 @@
+# Everything here is made by the scripts.
+venv/
+out/
+glb/
+tex/
+test/
+__pycache__/

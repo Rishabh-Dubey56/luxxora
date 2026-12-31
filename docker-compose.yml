@@ -1,0 +1,120 @@
+# The whole shop on one computer, to try it out or to develop against.
+#
+#   pnpm env:init                        write .env with fresh secrets
+#   docker compose up --build --wait     build and start everything
+#
+#   Shop      http://localhost:3000        Emails    http://localhost:8025
+#   API docs  http://localhost:4000/api/docs
+#
+#   docker compose up -d postgres redis  only the databases, for `pnpm dev`
+#   docker compose down -v               stop and erase the data
+#
+# This is not a production setup: see infrastructure/deployment/compose.production.yml and docs/deployment.md.
+
+name: luxora
+
+x-api: &api
+  image: luxora-api
+  build:
+    context: .
+    dockerfile: infrastructure/docker/api.Dockerfile
+  env_file: .env
+  environment: &api-env
+    NODE_ENV: development
+    PORT: 4000
+    DATABASE_URL: postgresql://luxora:luxora@postgres:5432/luxora
+    REDIS_URL: redis://redis:6379
+    WEB_URL: http://localhost:${WEB_PORT:-3000}
+    MAIL_DRIVER: ${MAIL_DRIVER:-smtp}
+    SMTP_URL: ${SMTP_URL:-smtp://mail:1025}
+    MEDIA_DRIVER: local
+    MEDIA_LOCAL_DIR: /app/storage/media
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: luxora
+      POSTGRES_PASSWORD: luxora
+    ports: ['127.0.0.1:${POSTGRES_PORT:-5432}:5432']
+    volumes: ['postgres:/var/lib/postgresql/data']
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', 'luxora', '-h', '127.0.0.1']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Holds caches, rate limits and locks. Nothing here needs to survive a restart.
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    ports: ['127.0.0.1:${REDIS_PORT:-6379}:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  # Catches every email the shop sends, so nothing reaches a real inbox.
+  mail:
+    image: axllent/mailpit:v1.31
+    restart: unless-stopped
+    ports: ['127.0.0.1:${MAIL_PORT:-8025}:8025']
+
+  migrate:
+    <<: *api
+    command: ['migrate']
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Demo catalogue, accounts and orders. Rows that already exist are left alone.
+  seed:
+    <<: *api
+    command: ['seed']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  api:
+    <<: *api
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${API_PORT:-4000}:4000'
+      # The payment sandbox below shares this container's network, so both answer on localhost.
+      - '127.0.0.1:4100:4100'
+    volumes: ['uploads:/app/storage']
+    depends_on:
+      seed: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  # Stands in for Razorpay until RAZORPAY_* in .env hold real test keys. No money moves. See docs/payments.md.
+  payment-sandbox:
+    image: node:22-alpine
+    restart: unless-stopped
+    init: true
+    command: ['node', '/sandbox/src/main.ts']
+    env_file: .env
+    network_mode: service:api
+    volumes: ['./tools/razorpay-sandbox:/sandbox:ro']
+    depends_on:
+      api: { condition: service_healthy, restart: true }
+
+  web:
+    image: luxora-web
+    build:
+      context: .
+      dockerfile: infrastructure/docker/web.Dockerfile
+      args:
+        API_ORIGIN: http://api:4000
+        WEB_URL: http://localhost:${WEB_PORT:-3000}
+    restart: unless-stopped
+    environment:
+      PAYMENT_SANDBOX_ORIGIN: ${PAYMENT_SANDBOX_ORIGIN:-}
+    ports: ['${WEB_PORT:-3000}:3000']
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  postgres:
+  uploads:

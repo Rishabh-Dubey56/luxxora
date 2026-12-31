@@ -1,0 +1,70 @@
+# The API with its database and cache on Render. The storefront runs on Vercel: see docs/deployment.md.
+# In Render: New > Blueprint, connect the repository, Blueprint Path = infrastructure/deployment/render.yaml
+# Render asks for every value marked `sync: false`. Plans and region can be changed before the first deploy.
+
+databases:
+  - name: luxora-db
+    plan: 0.5c-1g
+    region: singapore
+    postgresMajorVersion: '16'
+    databaseName: luxora
+    user: luxora
+    # Reachable from Render's private network only.
+    ipAllowList: []
+
+services:
+  - type: keyvalue
+    name: luxora-cache
+    plan: 256mb
+    region: singapore
+    maxmemoryPolicy: volatile-lru
+    persistenceMode: 'off'
+    ipAllowList: []
+
+  - type: web
+    name: luxora-api
+    runtime: docker
+    plan: 1c-2g
+    region: singapore
+    dockerContext: .
+    dockerfilePath: ./infrastructure/docker/api.Dockerfile
+    # Migrations run once per deploy, before the new version takes traffic. If they fail, the old one stays.
+    preDeployCommand: sh /app/api.sh migrate
+    healthCheckPath: /api/v1/health/ready
+    # Waits for the GitHub checks in .github/workflows/ci.yml.
+    autoDeployTrigger: checksPass
+    maxShutdownDelaySeconds: 30
+    buildFilter:
+      paths: [apps/api/**, packages/**, prisma/**, infrastructure/docker/api.*, pnpm-lock.yaml, pnpm-workspace.yaml]
+    envVars:
+      - { key: NODE_ENV, value: production }
+      - { key: DATABASE_URL, fromDatabase: { name: luxora-db, property: connectionString } }
+      - { key: REDIS_URL, fromService: { type: keyvalue, name: luxora-cache, property: connectionString } }
+      - { key: JWT_ACCESS_SECRET, generateValue: true }
+      - { key: CSRF_SECRET, generateValue: true }
+      - { key: DATA_ENCRYPTION_KEY, generateValue: true }
+      - { key: METRICS_TOKEN, generateValue: true }
+      # The same value as on Vercel, from `openssl rand -hex 32`. It lets the API believe the visitor address that the
+      # storefront passes on. Whoever calls this public address directly counts as one single visitor.
+      - { key: STOREFRONT_SECRET, sync: false }
+      - { key: TRUST_PROXY_HOPS, value: '1' }
+      - { key: WEB_URL, sync: false }
+      - { key: RAZORPAY_KEY_ID, sync: false }
+      - { key: RAZORPAY_KEY_SECRET, sync: false }
+      - { key: RAZORPAY_WEBHOOK_SECRET, sync: false }
+      - { key: MAIL_DRIVER, value: resend }
+      - { key: RESEND_API_KEY, sync: false }
+      - { key: MAIL_FROM, sync: false }
+      - { key: SUPPORT_EMAIL, sync: false }
+      - { key: SELLER_NAME, value: LUXORA }
+      - { key: SELLER_ADDRESS, sync: false }
+      - { key: SELLER_GSTIN, sync: false }
+      - { key: MEDIA_DRIVER, value: s3 }
+      - { key: S3_ENDPOINT, sync: false }
+      - { key: S3_REGION, sync: false }
+      - { key: S3_BUCKET, sync: false }
+      - { key: S3_ACCESS_KEY_ID, sync: false }
+      - { key: S3_SECRET_ACCESS_KEY, sync: false }
+      - { key: S3_PUBLIC_URL, sync: false }
+      - { key: GOOGLE_CLIENT_ID, sync: false }
+      - { key: GOOGLE_CLIENT_SECRET, sync: false }
